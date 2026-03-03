@@ -1,0 +1,33 @@
+{
+  "metrics": {
+    "accuracy": 0.99,
+    "precision": 0.974,
+    "recall": 1.0,
+    "f1_score": 0.9868,
+    "tp": 300,
+    "tn": 492,
+    "fp": 8,
+    "fn": 0,
+    "normal_avg_score": 0.2917,
+    "fraud_avg_score": 1.0
+  },
+  "architecture": {
+    "type": "Autoencoder",
+    "framework": "PyTorch",
+    "input_dim": 406,
+    "latent_dim": 16,
+    "layers": "406\u2192128\u219264\u219232\u219216\u219232\u219264\u2192128\u2192406",
+    "activation": "LeakyReLU",
+    "regularisation": "BatchNorm + Dropout",
+    "optimizer": "Adam",
+    "loss": "MSE"
+  },
+  "training": {
+    "n_normal": 5000,
+    "n_fraud": 300,
+    "epochs": 100,
+    "threshold": 1.0475270748138428,
+    "final_loss": 0.9379939995234525
+  },
+  "timestamp": "2026-02-28T20:49:34.060301"
+}

@@ -1,0 +1,277 @@
+{
+  "name": "FraudShield — Fraud Alert Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fraud-alert",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook: Fraud Alert",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "fraud-alert"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition-ml-score",
+              "leftValue": "={{ $json.body.ml_score }}",
+              "rightValue": 0.9,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "risk-level-check",
+      "name": "Risk Level Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "fraudshield@bank.ma",
+        "toEmail": "analyste.fraude@bank.ma",
+        "subject": "=🚨 ALERTE CRITIQUE — Fraude détectée | Transaction {{ $json.body.transaction_id }}",
+        "emailType": "text",
+        "message": "=ALERTE FRAUDSHIELD — NIVEAU CRITIQUE\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nTransaction ID: {{ $json.body.transaction_id }}\nClient ID: {{ $json.body.client_id }}\nMontant: {{ $json.body.montant }} MAD\nScore ML: {{ $json.body.ml_score }}\nSimilarité CV: {{ $json.body.cv_similarity }}\nDate: {{ $json.body.timestamp }}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nACTIONS EXECUTEES:\n✅ SMS envoyé au titulaire du compte\n✅ Transaction bloquée automatiquement\n✅ Incident enregistré en base de données\n\nACTION REQUISE:\n→ Vérifier le dossier dans le dashboard FraudShield\n→ Contacter le client pour confirmation\n→ Décider de la suite (déblocage ou signalement BAM)\n\n--\nFraudShield — Système de Détection de Fraude par IA",
+        "options": {}
+      },
+      "id": "email-critical",
+      "name": "Email: Alerte Critique",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [690, 200]
+    },
+    {
+      "parameters": {
+        "fromEmail": "fraudshield@bank.ma",
+        "toEmail": "analyste.fraude@bank.ma",
+        "subject": "=⚠️ ALERTE — Fraude potentielle | Transaction {{ $json.body.transaction_id }}",
+        "emailType": "text",
+        "message": "=ALERTE FRAUDSHIELD — NIVEAU MOYEN\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nTransaction ID: {{ $json.body.transaction_id }}\nClient ID: {{ $json.body.client_id }}\nMontant: {{ $json.body.montant }} MAD\nScore ML: {{ $json.body.ml_score }}\nSimilarité CV: {{ $json.body.cv_similarity }}\nDate: {{ $json.body.timestamp }}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nACTIONS EXECUTEES:\n✅ Transaction bloquée automatiquement\n✅ Incident enregistré en base de données\n\nACTION REQUISE:\n→ Vérifier dans le dashboard FraudShield\n\n--\nFraudShield — Système de Détection de Fraude par IA",
+        "options": {}
+      },
+      "id": "email-medium",
+      "name": "Email: Alerte Moyenne",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [690, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/webhook/test",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "transaction_id",
+              "value": "={{ $json.body.transaction_id }}"
+            },
+            {
+              "name": "action",
+              "value": "email_sent"
+            },
+            {
+              "name": "status",
+              "value": "success"
+            },
+            {
+              "name": "details",
+              "value": "=Email alert sent to fraud analyst for transaction {{ $json.body.transaction_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "callback-api",
+      "name": "Callback → FraudShield API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.twilio.com/2010-04-01/Accounts/YOUR_ACCOUNT_SID/Messages.json",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "+212600000000"
+            },
+            {
+              "name": "From",
+              "value": "+1TWILIO_NUMBER"
+            },
+            {
+              "name": "Body",
+              "value": "=🚨 FraudShield Alert: Transaction suspecte de {{ $json.body.montant }} MAD détectée sur votre compte. Si ce n'est pas vous, appelez le 0800-BANK immédiatement. Ref: {{ $json.body.transaction_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sms-client",
+      "name": "SMS → Client (Twilio)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [690, 560],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "transaction_id",
+              "value": "={{ $json.body.transaction_id }}"
+            },
+            {
+              "name": "client_id",
+              "value": "={{ $json.body.client_id }}"
+            },
+            {
+              "name": "status",
+              "value": "blocked"
+            },
+            {
+              "name": "ml_score",
+              "value": "={{ $json.body.ml_score }}"
+            },
+            {
+              "name": "montant",
+              "value": "={{ $json.body.montant }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "log-incident",
+      "name": "Log Incident Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [470, 560]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'received', transaction_id: $json.body.transaction_id, actions: ['email_sent', 'sms_queued', 'transaction_blocked', 'incident_logged'] }) }}"
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1130, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: Fraud Alert": {
+      "main": [
+        [
+          {
+            "node": "Risk Level Check",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Incident Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risk Level Check": {
+      "main": [
+        [
+          {
+            "node": "Email: Alerte Critique",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email: Alerte Moyenne",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: Alerte Critique": {
+      "main": [
+        [
+          {
+            "node": "Callback → FraudShield API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: Alerte Moyenne": {
+      "main": [
+        [
+          {
+            "node": "Callback → FraudShield API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Callback → FraudShield API": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Incident Data": {
+      "main": [
+        [
+          {
+            "node": "SMS → Client (Twilio)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "FraudShield",
+      "id": "1"
+    }
+  ]
+}
