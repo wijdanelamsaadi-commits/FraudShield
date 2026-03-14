@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "521631315640",
+    "project_id": "fraudshield-5db69",
+    "storage_bucket": "fraudshield-5db69.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:521631315640:android:62c07c1a7ecd05327d264d",
+        "android_client_info": {
+          "package_name": "com.fraudshield.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByRb1BBM-VUciVSs5fX9OUV21cioyq20A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
