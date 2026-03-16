@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StatusBar,
   Dimensions,
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
@@ -22,31 +23,17 @@ export default function WelcomeScreen({ navigation }) {
       <View style={s.glowCenter} />
       <View style={s.glowTopLeft} />
 
-      <View style={s.topBar}>
-        <Text style={s.searchIcon}>⌕</Text>
-      </View>
-
       <View style={s.shieldArea}>
         <View style={s.shieldGlowOuter} />
         <View style={s.shieldGlowInner} />
-        <LinearGradient colors={theme.gradientBtn} style={s.shieldBody}>
-          <Text style={s.shieldLock}>🔒</Text>
-        </LinearGradient>
-        <View style={[s.floatingBadge, s.badgeLeft]}>
-          <Text style={s.badgeText}>Protected ✓</Text>
-          <Text style={s.badgeSub}>All systems active</Text>
-        </View>
-        <View style={[s.floatingBadge, s.badgeRight]}>
-          <Text style={{ fontSize: 14, marginBottom: 2 }}>🛡️</Text>
-          <Text style={s.badgeText}>99.8%</Text>
-          <Text style={s.badgeSub}>Detection</Text>
-        </View>
+        <Image
+          source={require("../../assets/shield.png")}
+          style={s.shieldImg}
+          resizeMode="contain"
+        />
       </View>
 
-      <View style={s.rtBadge}>
-        <View style={s.rtDot} />
-        <Text style={s.rtText}>REAL-TIME PROTECTION</Text>
-      </View>
+
 
       <Text style={s.title}>Shield your money{'\n'}from fraud</Text>
       <Text style={s.subtitle}>Advanced AI detection to keep your{'\n'}finances secure.</Text>
@@ -76,18 +63,10 @@ const makeStyles = (t) => StyleSheet.create({
   container: { flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
   glowCenter: { position: 'absolute', top: height * 0.15, width: 280, height: 280, borderRadius: 140, backgroundColor: t.goldGlow },
   glowTopLeft: { position: 'absolute', top: 50, left: -40, width: 180, height: 180, borderRadius: 90, backgroundColor: t.goldGlow },
-  topBar: { position: 'absolute', top: 50, right: 20 },
-  searchIcon: { color: t.textSecondary, fontSize: 22 },
-  shieldArea: { alignItems: 'center', justifyContent: 'center', marginBottom: 24, width: 200, height: 200 },
-  shieldGlowOuter: { position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: t.goldGlow },
-  shieldGlowInner: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: t.goldGlow },
-  shieldBody: { width: 90, height: 90, borderRadius: 24, alignItems: 'center', justifyContent: 'center', shadowColor: t.gold, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 20, elevation: 15 },
-  shieldLock: { fontSize: 38 },
-  floatingBadge: { position: 'absolute', backgroundColor: t.bgCard + 'E6', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: t.goldBorder },
-  badgeLeft: { left: -20, top: 40 },
-  badgeRight: { right: -30, top: 30, alignItems: 'center' },
-  badgeText: { color: t.goldText, fontSize: 10, fontWeight: '600' },
-  badgeSub: { color: t.textMuted, fontSize: 8 },
+  shieldArea: { alignItems: 'center', justifyContent: 'center', marginBottom: 24, width: 220, height: 220 },
+  shieldGlowOuter: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: t.goldGlow },
+  shieldGlowInner: { position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: t.goldGlow },
+  shieldImg: { width: 300, height: 300, backgroundColor: 'transparent' },
   rtBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: t.goldGlow, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20, marginBottom: 18, borderWidth: 1, borderColor: t.goldBorder },
   rtDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.success, marginRight: 8 },
   rtText: { color: t.goldText, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },

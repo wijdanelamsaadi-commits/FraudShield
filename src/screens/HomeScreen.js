@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, Dimensions, TextInput, Modal, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, Dimensions, TextInput, Modal, ActivityIndicator, Image, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 import { auth, db } from '../firebase';
@@ -9,7 +9,7 @@ const { width } = Dimensions.get('window');
 const CARD_WIDTH = width - 80;
 
 const DEFAULT_CARDS = [
-  { id: 1, type: 'VISA', number: '****  ****  ****  4678', name: 'Adam Benali', exp: '09/28' },
+  { id: 1, type: 'VISA', number: '****  ****  ****  4678', name: 'Wijdane Lamsadi', exp: '09/28' },
 ];
 
 export default function HomeScreen({ navigation }) {
@@ -17,33 +17,28 @@ export default function HomeScreen({ navigation }) {
   const [cards, setCards] = useState(DEFAULT_CARDS);
   const [activeCard, setActiveCard] = useState(0);
   const [showAddCard, setShowAddCard] = useState(false);
+  const [showDotMenu, setShowDotMenu] = useState(false);
   const [newCardNumber, setNewCardNumber] = useState('');
   const [newCardName, setNewCardName] = useState('');
   const [newCardExp, setNewCardExp] = useState('');
-
-  // 👇 Data من Firestore
   const [userName, setUserName] = useState('');
+  const [userPhoto, setUserPhoto] = useState(null);
   const [transactions, setTransactions] = useState([]);
-  const [alertsCount, setAlertsCount] = useState(0);
-  const [totalSpend, setTotalSpend] = useState(0);
   const [loading, setLoading] = useState(true);
-
   const s = makeStyles(theme);
 
-  // جيب معلومات User
   useEffect(() => {
     const user = auth.currentUser;
     if (!user) return;
 
-    // جيب اسم المستخدم
     const userRef = doc(db, 'users', user.uid);
     getDoc(userRef).then(snap => {
       if (snap.exists()) {
         setUserName(snap.data().fullName || '');
+        setUserPhoto(snap.data().photoURL || null);
       }
     });
 
-    // جيب آخر 5 transactions realtime
     const txQuery = query(
       collection(db, 'transactions'),
       where('userId', '==', user.uid),
@@ -53,23 +48,10 @@ export default function HomeScreen({ navigation }) {
     const unsubTx = onSnapshot(txQuery, snap => {
       const txs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       setTransactions(txs);
-      // حساب totalSpend
-      const spend = txs.reduce((sum, t) => sum + (t.amount || 0), 0);
-      setTotalSpend(spend);
       setLoading(false);
     });
 
-    // جيب عدد fraud alerts
-    const alertQuery = query(
-      collection(db, 'fraudAlerts'),
-      where('userId', '==', user.uid),
-      where('isRead', '==', false)
-    );
-    const unsubAlerts = onSnapshot(alertQuery, snap => {
-      setAlertsCount(snap.size);
-    });
-
-    return () => { unsubTx(); unsubAlerts(); };
+    return () => { unsubTx(); };
   }, []);
 
   const addCard = () => {
@@ -90,22 +72,54 @@ export default function HomeScreen({ navigation }) {
   return (
     <View style={s.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
 
-        {/* Header */}
-        <View style={s.header}>
-          <View>
-            <Text style={s.headerGreeting}>Welcome back 👋</Text>
-            <Text style={s.headerTitle}>{userName || 'My Cards'}</Text>
-          </View>
-          <TouchableOpacity style={s.addBtn} onPress={() => setShowAddCard(true)}>
-            <Text style={s.addText}>+ Add</Text>
+      {/* Header */}
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => navigation.navigate('Profile')} style={s.profileBtn}>
+          {userPhoto
+            ? <Image source={{ uri: userPhoto }} style={s.profileImg} />
+            : <LinearGradient colors={theme.gradientBtn} style={s.profileImgPlaceholder}>
+                <Text style={s.profileInitial}>{userName ? userName[0].toUpperCase() : 'U'}</Text>
+              </LinearGradient>
+          }
+        </TouchableOpacity>
+
+        <View style={s.headerRight}>
+          <TouchableOpacity style={s.dotsBtn} onPress={() => setShowDotMenu(!showDotMenu)}>
+            <View style={s.dotMenu} />
+            <View style={s.dotMenu} />
+            <View style={s.dotMenu} />
           </TouchableOpacity>
         </View>
+      </View>
+
+      {/* Dot Menu Dropdown */}
+      {showDotMenu && (
+        <View style={s.dropdownMenu}>
+          <TouchableOpacity style={s.dropdownItem} onPress={() => { setShowDotMenu(false); navigation.navigate('Analytics'); }}>
+            <Text style={s.dropdownIcon}>Analytics</Text>
+          </TouchableOpacity>
+          <View style={s.dropdownDivider} />
+          <TouchableOpacity style={s.dropdownItem} onPress={() => { setShowDotMenu(false); navigation.navigate('IncidentHistory'); }}>
+            <Text style={s.dropdownIcon}>History</Text>
+          </TouchableOpacity>
+          <View style={s.dropdownDivider} />
+          <TouchableOpacity style={s.dropdownItem} onPress={() => { setShowDotMenu(false); navigation.navigate('Settings'); }}>
+            <Text style={s.dropdownIcon}>Settings</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
 
         {/* Cards Carousel */}
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={s.carousel}
-          onMomentumScrollEnd={e => setActiveCard(Math.round(e.nativeEvent.contentOffset.x / CARD_WIDTH))}>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          style={s.carousel}
+          onMomentumScrollEnd={e => setActiveCard(Math.round(e.nativeEvent.contentOffset.x / CARD_WIDTH))}
+        >
           {cards.map(card => (
             <LinearGradient key={card.id} colors={theme.gradientCard} style={s.cardBody}>
               <View style={s.cardTop}>
@@ -120,7 +134,9 @@ export default function HomeScreen({ navigation }) {
                   <Text style={s.cardName}>{card.name}</Text>
                   <Text style={s.cardExp}>{card.exp}</Text>
                 </View>
-                <View style={s.protBadge}><Text style={s.protText}>Protected</Text></View>
+                <View style={s.protBadge}>
+                  <Text style={s.protText}>Protected</Text>
+                </View>
               </View>
               <View style={s.cardBorder} />
             </LinearGradient>
@@ -128,51 +144,15 @@ export default function HomeScreen({ navigation }) {
         </ScrollView>
 
         <View style={s.dotsRow}>
-          {cards.map((_, i) => <View key={i} style={[s.dot, activeCard === i && s.dotActive]} />)}
+          {cards.map((_, i) => (
+            <View key={i} style={[s.dot, activeCard === i && s.dotActive]} />
+          ))}
         </View>
 
-        {/* Stats — من Firestore */}
-        <View style={s.statsRow}>
-          <View style={s.statBox}>
-            <Text style={s.statLabel}>Total Balance</Text>
-            <Text style={s.statValue}>$20,000</Text>
-          </View>
-          <View style={s.statBox}>
-            <Text style={s.statLabel}>Monthly Spend</Text>
-            <Text style={s.statValue}>{totalSpend.toFixed(0)} MAD</Text>
-          </View>
-          <View style={s.statBox}>
-            <Text style={s.statLabel}>Alerts</Text>
-            <Text style={[s.statValue, { color: alertsCount > 0 ? theme.danger : theme.success }]}>
-              {alertsCount}
-            </Text>
-          </View>
-        </View>
-
-        {/* Quick Actions */}
-        <View style={s.quickActions}>
-          <TouchableOpacity style={s.qaBtn} onPress={() => navigation.navigate('NewTransaction')}>
-            <Text style={s.qaIcon}>💳</Text>
-            <Text style={s.qaLabel}>Transaction</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.qaBtn} onPress={() => navigation.navigate('ChequeAnalysis')}>
-            <Text style={s.qaIcon}>📝</Text>
-            <Text style={s.qaLabel}>Cheque</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.qaBtn} onPress={() => navigation.navigate('Incidents')}>
-            <Text style={s.qaIcon}>🚨</Text>
-            <Text style={s.qaLabel}>Incidents</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.qaBtn} onPress={() => navigation.navigate('Analytics')}>
-            <Text style={s.qaIcon}>📊</Text>
-            <Text style={s.qaLabel}>Analytics</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Recent Transactions — من Firestore */}
+        {/* Recent Transactions */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Recent transactions</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Incidents')}>
+          <TouchableOpacity onPress={() => navigation.navigate('IncidentHistory')}>
             <Text style={s.seeAll}>See all</Text>
           </TouchableOpacity>
         </View>
@@ -226,15 +206,27 @@ export default function HomeScreen({ navigation }) {
 
       {/* Tab Bar */}
       <View style={s.tabBar}>
-        <TouchableOpacity style={s.tab}><Text style={s.tabLabelActive}>Home</Text></TouchableOpacity>
-        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Analytics')}><Text style={s.tabLabel}>Analytics</Text></TouchableOpacity>
-        <TouchableOpacity style={s.tabCenter} onPress={() => navigation.navigate('NewTransaction')}>
+        <TouchableOpacity style={s.tab}>
+          <Text style={s.tabIconActive}>⌂</Text>
+          <Text style={s.tabLabelActive}>Home</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('NewTransaction')}>
+          <Text style={s.tabIcon}>⇄</Text>
+          <Text style={s.tabLabel}>Transaction</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tabCenter} onPress={() => setShowAddCard(true)}>
           <LinearGradient colors={theme.gradientBtn} style={s.tabCenterBtn}>
             <Text style={s.tabCenterIcon}>+</Text>
           </LinearGradient>
         </TouchableOpacity>
-        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Incidents')}><Text style={s.tabLabel}>History</Text></TouchableOpacity>
-        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Profile')}><Text style={s.tabLabel}>Profile</Text></TouchableOpacity>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('ChequeAnalysis')}>
+          <Text style={s.tabIcon}>✎</Text>
+          <Text style={s.tabLabel}>Cheque</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Chatbot')}>
+          <Text style={s.tabIcon}>✦</Text>
+          <Text style={s.tabLabel}>Chat</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -242,12 +234,19 @@ export default function HomeScreen({ navigation }) {
 
 const makeStyles = (t) => StyleSheet.create({
   container: { flex: 1, backgroundColor: t.bg },
-  scroll: { paddingTop: 56 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, marginBottom: 20 },
-  headerGreeting: { color: t.textMuted, fontSize: 13, marginBottom: 2 },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: t.text },
-  addBtn: { backgroundColor: t.goldGlow, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: t.goldBorder },
-  addText: { color: t.goldText, fontSize: 13, fontWeight: '700' },
+  scroll: { paddingTop: 10 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: 52, paddingBottom: 12, backgroundColor: t.bg },
+  profileBtn: { width: 44, height: 44, borderRadius: 22, overflow: 'hidden', borderWidth: 2, borderColor: t.goldBorder },
+  profileImg: { width: 40, height: 40, borderRadius: 20 },
+  profileImgPlaceholder: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  profileInitial: { color: '#000', fontSize: 18, fontWeight: '800' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dotsBtn: { padding: 8, gap: 4, alignItems: 'center', justifyContent: 'center' },
+  dotMenu: { width: 5, height: 5, borderRadius: 3, backgroundColor: t.textSecondary, marginVertical: 2 },
+  dropdownMenu: { position: 'absolute', top: 100, right: 24, backgroundColor: t.bgCard, borderRadius: 14, borderWidth: 1, borderColor: t.goldBorder, zIndex: 999, minWidth: 150, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 20 },
+  dropdownItem: { paddingHorizontal: 20, paddingVertical: 14 },
+  dropdownIcon: { color: t.goldText, fontSize: 14, fontWeight: '600' },
+  dropdownDivider: { height: 1, backgroundColor: t.border, marginHorizontal: 12 },
   carousel: { paddingLeft: 24 },
   cardBody: { width: CARD_WIDTH, height: 190, borderRadius: 20, padding: 20, marginRight: 16, justifyContent: 'space-between', overflow: 'hidden' },
   cardBorder: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20, borderWidth: 1.5, borderColor: t.goldBorder },
@@ -263,14 +262,6 @@ const makeStyles = (t) => StyleSheet.create({
   dotsRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 14, marginBottom: 20 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.border },
   dotActive: { backgroundColor: t.gold, width: 20 },
-  statsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 24, marginBottom: 24 },
-  statBox: { flex: 1, backgroundColor: t.bgCard, borderRadius: 14, padding: 14, alignItems: 'center', borderWidth: 1, borderColor: t.border },
-  statLabel: { color: t.textMuted, fontSize: 10, textTransform: 'uppercase' },
-  statValue: { color: t.goldText, fontSize: 16, fontWeight: '800', marginTop: 4 },
-  quickActions: { flexDirection: 'row', paddingHorizontal: 24, gap: 10, marginBottom: 24 },
-  qaBtn: { flex: 1, backgroundColor: t.bgCard, borderRadius: 14, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: t.goldBorder },
-  qaIcon: { fontSize: 22, marginBottom: 4 },
-  qaLabel: { color: t.goldText, fontSize: 10, fontWeight: '600' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, marginBottom: 14 },
   sectionTitle: { color: t.text, fontSize: 18, fontWeight: '700' },
   seeAll: { color: t.gold, fontSize: 13, fontWeight: '600' },
@@ -292,10 +283,12 @@ const makeStyles = (t) => StyleSheet.create({
   modalBtnGrad: { paddingVertical: 15, alignItems: 'center', borderRadius: 14 },
   modalBtnText: { color: '#000', fontSize: 16, fontWeight: '800' },
   modalCancel: { color: t.textSecondary, fontSize: 14, textAlign: 'center', paddingVertical: 8 },
-  tabBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: t.tabBar, borderTopWidth: 1, borderTopColor: t.tabBorder, paddingBottom: 20, paddingTop: 12, paddingHorizontal: 10 },
-  tab: { flex: 1, alignItems: 'center' },
-  tabLabel: { color: t.textMuted, fontSize: 11, fontWeight: '500' },
-  tabLabelActive: { color: t.gold, fontSize: 11, fontWeight: '700' },
+  tabBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: t.tabBar, borderTopWidth: 1, borderTopColor: t.tabBorder, paddingBottom: 20, paddingTop: 10, paddingHorizontal: 10 },
+  tab: { flex: 1, alignItems: 'center', gap: 2 },
+  tabIcon: { color: t.textMuted, fontSize: 18 },
+  tabIconActive: { color: t.gold, fontSize: 18 },
+  tabLabel: { color: t.textMuted, fontSize: 10, fontWeight: '500' },
+  tabLabelActive: { color: t.gold, fontSize: 10, fontWeight: '700' },
   tabCenter: { flex: 1, alignItems: 'center', marginTop: -20 },
   tabCenterBtn: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', elevation: 10 },
   tabCenterIcon: { color: '#000', fontSize: 26, fontWeight: '800' },

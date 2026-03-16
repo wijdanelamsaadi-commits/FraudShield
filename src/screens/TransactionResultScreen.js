@@ -42,7 +42,7 @@ export default function TransactionResultScreen({ navigation, route }) {
         <Text style={s.logo}>🛡️ FraudShield 🛡️</Text>
         <View style={s.iconArea}><View style={s.redGlowInner} /><View style={s.xCircle}><Text style={s.xText}>✕</Text></View></View>
         <Text style={s.titleRed}>Fraud Blocked.</Text>
-      <View style={s.detailRow}><Text style={s.detailLbl}>Time:</Text><Text style={s.detailVal}>{p.time || '14:32'} · {new Date().toLocaleDateString()}</Text></View>
+        <Text style={s.subtitleRed}>{(p.amount || 30000).toLocaleString()} MAD · {p.merchant || 'Unknown'} · {new Date().toLocaleDateString()}</Text><View style={s.detailRow}><Text style={s.detailLbl}>Time:</Text><Text style={s.detailVal}>{p.time || '14:32'} · Mar 6, 2026</Text></View>
 
         <View style={s.divider} />
         <View style={s.actionRow}><Text>✉️</Text><Text style={s.actionText}>Analyst notified</Text></View>

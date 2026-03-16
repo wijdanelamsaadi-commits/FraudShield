@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity, TextInput, StatusBar, Alert, 
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 
-const API_BASE = 'http://192.168.8.113:8000'; // ← غيّر للـ IP ديالك
+const API_BASE = 'http://172.16.180.155:8000'; // ← غيّر للـ IP ديالك
 
 export default function OTPScreen({ navigation, route }) {
   const { theme, isDark } = useTheme();

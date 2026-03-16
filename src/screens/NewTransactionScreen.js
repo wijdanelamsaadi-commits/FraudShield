@@ -38,7 +38,6 @@ export default function NewTransactionScreen({ navigation }) {
     }
     setLoading(true);
     try {
-      // حفظ فـ Firestore
       await addTransaction({
         amount,
         merchant,
@@ -48,7 +47,6 @@ export default function NewTransactionScreen({ navigation }) {
         riskLevel: risk.text,
       });
 
-      // إذا كان risk عالي — زيد fraud alert
       if (risk.text === 'High' || risk.text === 'Critical') {
         await addFraudAlert({
           amount,
@@ -58,7 +56,6 @@ export default function NewTransactionScreen({ navigation }) {
         });
       }
 
-      // روح لـ AI Analyzing
       navigation.navigate('AIAnalyzing', {
         amount: amt,
         merchant,
@@ -77,14 +74,14 @@ export default function NewTransactionScreen({ navigation }) {
   return (
     <View style={s.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} />
+
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
+
+        {/* Header - without back arrow */}
         <View style={s.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={s.backArrow}>{'<'}</Text>
-          </TouchableOpacity>
           <Text style={s.headerTitle}>New Transaction</Text>
-          <View style={{ width: 24 }} />
         </View>
+
         <Text style={s.subtitle}>Fill in the details to analyze this transaction</Text>
 
         <View style={s.inputBox}>
@@ -139,16 +136,42 @@ export default function NewTransactionScreen({ navigation }) {
         </TouchableOpacity>
 
         <Text style={s.powered}>Powered by XGBoost + Autoencoder AI</Text>
+
       </ScrollView>
+
+      {/* Tab Bar */}
+      <View style={s.tabBar}>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Home')}>
+          <Text style={s.tabIcon}>⌂</Text>
+          <Text style={s.tabLabel}>Home</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab}>
+          <Text style={s.tabIconActive}>⇄</Text>
+          <Text style={s.tabLabelActive}>Transaction</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tabCenter}>
+          <LinearGradient colors={theme.gradientBtn} style={s.tabCenterBtn}>
+            <Text style={s.tabCenterIcon}>+</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('ChequeAnalysis')}>
+          <Text style={s.tabIcon}>✎</Text>
+          <Text style={s.tabLabel}>Cheque</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Chatbot')}>
+          <Text style={s.tabIcon}>✦</Text>
+          <Text style={s.tabLabel}>Chat</Text>
+        </TouchableOpacity>
+      </View>
+
     </View>
   );
 }
 
 const makeStyles = (t) => StyleSheet.create({
   container: { flex: 1, backgroundColor: t.bg },
-  scroll: { paddingTop: 56, paddingHorizontal: 24, paddingBottom: 40 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  backArrow: { color: t.goldText, fontSize: 22, fontWeight: '600' },
+  scroll: { paddingTop: 56, paddingHorizontal: 24, paddingBottom: 100 },
+  header: { alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   headerTitle: { fontSize: 20, fontWeight: '800', color: t.text },
   subtitle: { color: t.textMuted, fontSize: 13, textAlign: 'center', marginBottom: 24 },
   inputBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: t.bgCard, borderRadius: 14, borderWidth: 1, borderColor: t.goldBorder, paddingHorizontal: 14, height: 56, marginBottom: 12, gap: 10 },
@@ -172,4 +195,14 @@ const makeStyles = (t) => StyleSheet.create({
   analyzeBtnGradient: { paddingVertical: 17, alignItems: 'center', borderRadius: 16 },
   analyzeBtnText: { color: '#000', fontSize: 17, fontWeight: '800' },
   powered: { color: t.textMuted, fontSize: 11, textAlign: 'center' },
+  // Tab Bar
+  tabBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: t.tabBar, borderTopWidth: 1, borderTopColor: t.tabBorder, paddingBottom: 20, paddingTop: 10, paddingHorizontal: 10 },
+  tab: { flex: 1, alignItems: 'center', gap: 2 },
+  tabIcon: { color: t.textMuted, fontSize: 18 },
+  tabIconActive: { color: t.gold, fontSize: 18 },
+  tabLabel: { color: t.textMuted, fontSize: 10, fontWeight: '500' },
+  tabLabelActive: { color: t.gold, fontSize: 10, fontWeight: '700' },
+  tabCenter: { flex: 1, alignItems: 'center', marginTop: -20 },
+  tabCenterBtn: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', elevation: 10 },
+  tabCenterIcon: { color: '#000', fontSize: 26, fontWeight: '800' },
 });

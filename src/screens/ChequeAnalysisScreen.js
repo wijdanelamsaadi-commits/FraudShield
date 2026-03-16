@@ -28,15 +28,12 @@ export default function ChequeAnalysisScreen({ navigation }) {
     if (!image) return;
     setLoading(true);
     try {
-      // حفظ فـ Firestore
       await addCheque({
         imageUrl: image,
         amount: 0,
         bankName: 'Unknown',
         status: 'analyzing',
       });
-
-      // روح لـ ChequeAnalyzing
       navigation.navigate('ChequeAnalyzing', { imageUri: image });
     } catch (error) {
       Alert.alert('Error', error.message);
@@ -48,13 +45,12 @@ export default function ChequeAnalysisScreen({ navigation }) {
   return (
     <View style={s.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} />
+
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
+
+        {/* Header - without back arrow */}
         <View style={s.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={s.back}>←</Text>
-          </TouchableOpacity>
           <Text style={s.headerTitle}>Cheque Analysis</Text>
-          <View style={{ width: 24 }} />
         </View>
 
         <TouchableOpacity style={s.uploadArea} onPress={pickImage}>
@@ -112,17 +108,47 @@ export default function ChequeAnalysisScreen({ navigation }) {
           </LinearGradient>
         </TouchableOpacity>
 
+        <TouchableOpacity style={s.sigBtn} onPress={() => navigation.navigate('SignatureVerification')}>
+          <Text style={s.sigBtnText}>Verify Signature (Siamese CNN)</Text>
+        </TouchableOpacity>
+
         <Text style={s.secured}>🔒 Secured by FraudShield ELA + OCR</Text>
+
       </ScrollView>
+
+      {/* Tab Bar */}
+      <View style={s.tabBar}>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Home')}>
+          <Text style={s.tabIcon}>⌂</Text>
+          <Text style={s.tabLabel}>Home</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('NewTransaction')}>
+          <Text style={s.tabIcon}>⇄</Text>
+          <Text style={s.tabLabel}>Transaction</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tabCenter}>
+          <LinearGradient colors={theme.gradientBtn} style={s.tabCenterBtn}>
+            <Text style={s.tabCenterIcon}>+</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab}>
+          <Text style={s.tabIconActive}>✎</Text>
+          <Text style={s.tabLabelActive}>Cheque</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Chatbot')}>
+          <Text style={s.tabIcon}>✦</Text>
+          <Text style={s.tabLabel}>Chat</Text>
+        </TouchableOpacity>
+      </View>
+
     </View>
   );
 }
 
 const makeStyles = (t) => StyleSheet.create({
   container: { flex: 1, backgroundColor: t.bg },
-  scroll: { paddingTop: 56, paddingHorizontal: 24, paddingBottom: 40 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 },
-  back: { color: t.goldText, fontSize: 24, fontWeight: '300' },
+  scroll: { paddingTop: 56, paddingHorizontal: 24, paddingBottom: 100 },
+  header: { alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
   headerTitle: { color: t.goldText, fontSize: 18, fontWeight: '700' },
   uploadArea: { borderWidth: 2, borderColor: t.goldBorder, borderStyle: 'dashed', borderRadius: 20, paddingVertical: 40, paddingHorizontal: 20, alignItems: 'center', backgroundColor: t.bgCard, marginBottom: 12, overflow: 'hidden' },
   preview: { width: '100%', height: 180, borderRadius: 12, resizeMode: 'contain' },
@@ -143,5 +169,17 @@ const makeStyles = (t) => StyleSheet.create({
   analyzeBtn: { borderRadius: 16, overflow: 'hidden', marginBottom: 16 },
   analyzeGrad: { paddingVertical: 17, alignItems: 'center', borderRadius: 16 },
   analyzeText: { color: '#000', fontSize: 17, fontWeight: '800' },
+  sigBtn: { backgroundColor: t.goldGlow, borderRadius: 16, paddingVertical: 15, alignItems: 'center', borderWidth: 1, borderColor: t.goldBorder, marginBottom: 12 },
+  sigBtnText: { color: t.goldText, fontSize: 15, fontWeight: '700' },
   secured: { color: t.textMuted, fontSize: 11, textAlign: 'center' },
+  // Tab Bar
+  tabBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: t.tabBar, borderTopWidth: 1, borderTopColor: t.tabBorder, paddingBottom: 20, paddingTop: 10, paddingHorizontal: 10 },
+  tab: { flex: 1, alignItems: 'center', gap: 2 },
+  tabIcon: { color: t.textMuted, fontSize: 18 },
+  tabIconActive: { color: t.gold, fontSize: 18 },
+  tabLabel: { color: t.textMuted, fontSize: 10, fontWeight: '500' },
+  tabLabelActive: { color: t.gold, fontSize: 10, fontWeight: '700' },
+  tabCenter: { flex: 1, alignItems: 'center', marginTop: -20 },
+  tabCenterBtn: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', elevation: 10 },
+  tabCenterIcon: { color: '#000', fontSize: 26, fontWeight: '800' },
 });

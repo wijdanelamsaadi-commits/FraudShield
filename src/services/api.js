@@ -1,4 +1,4 @@
-const API_BASE = 'http://192.168.8.113:8000';
+const API_BASE = 'http://172.16.180.155:8000';
 const TIMEOUT = 30000;
 
 const fetchWithTimeout = async (url, options = {}, timeout = TIMEOUT) => {

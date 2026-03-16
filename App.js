@@ -2,7 +2,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ThemeProvider } from './src/theme/ThemeContext';
-
+import SignatureVerificationScreen from './src/screens/SignatureVerificationScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
@@ -21,6 +21,7 @@ import IncidentHistoryScreen from './src/screens/IncidentHistoryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import AlertsSentScreen from './src/screens/AlertsSentScreen';
+import ChatbotScreen from './src/screens/ChatbotScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -46,6 +47,7 @@ function AppNavigator() {
       <Stack.Screen name="Analytics" component={AnalyticsScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="Chatbot" component={ChatbotScreen} />
 
       {/* Transaction */}
       <Stack.Screen name="NewTransaction" component={NewTransactionScreen} />
@@ -56,10 +58,10 @@ function AppNavigator() {
       <Stack.Screen name="ChequeAnalysis" component={ChequeAnalysisScreen} />
       <Stack.Screen name="ChequeAnalyzing" component={ChequeAnalyzingScreen} options={{ animation: 'fade' }} />
       <Stack.Screen name="ChequeResult" component={ChequeResultScreen} options={{ animation: 'fade' }} />
-
+      <Stack.Screen name="SignatureVerification" component={SignatureVerificationScreen} />
       {/* Other */}
       <Stack.Screen name="IdentityVerification" component={IdentityVerificationScreen} />
-      <Stack.Screen name="Incidents" component={IncidentHistoryScreen} />
+      <Stack.Screen name="IncidentHistory" component={IncidentHistoryScreen} />
       <Stack.Screen name="AlertsSent" component={AlertsSentScreen} options={{ animation: 'fade' }} />
     </Stack.Navigator>
   );

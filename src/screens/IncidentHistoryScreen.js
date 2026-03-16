@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator, Alert } from 'react-native';
+import {
+  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  StatusBar, ActivityIndicator, Alert, Platform
+} from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { auth, db } from '../firebase';
 import { collection, query, where, orderBy, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
-import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
+import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 
 export default function IncidentHistoryScreen({ navigation }) {
   const { theme, isDark } = useTheme();
@@ -16,51 +19,53 @@ export default function IncidentHistoryScreen({ navigation }) {
   useEffect(() => {
     const user = auth.currentUser;
     if (!user) return;
-
     const q = query(
       collection(db, 'transactions'),
       where('userId', '==', user.uid),
       orderBy('createdAt', 'desc')
     );
-
     const unsub = onSnapshot(q, snap => {
-      const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setIncidents(data);
+      setIncidents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
     });
-
     return () => unsub();
   }, []);
 
   const getColor = (riskLevel) => {
-    if (riskLevel === 'Critical') return '#FF3B3B';
-    if (riskLevel === 'High') return '#FF9500';
-    if (riskLevel === 'Medium') return '#FFD60A';
-    return '#34C759';
+    if (riskLevel === 'Critical') return '#C0392B';
+    if (riskLevel === 'High')     return '#E67E22';
+    if (riskLevel === 'Medium')   return '#D4AC0D';
+    return '#27AE60';
   };
 
   const getStatus = (riskLevel) => {
     if (riskLevel === 'Critical') return 'Fraud Blocked';
-    if (riskLevel === 'High') return 'High Risk';
-    if (riskLevel === 'Medium') return 'Medium Risk';
+    if (riskLevel === 'High')     return 'High Risk';
+    if (riskLevel === 'Medium')   return 'Medium Risk';
     return 'Safe';
+  };
+
+  const getIcon = (riskLevel) => {
+    if (riskLevel === 'Critical') return <MaterialCommunityIcons name="shield-off-outline" size={18} color="#C0392B" />;
+    if (riskLevel === 'High')     return <Ionicons name="warning-outline" size={18} color="#E67E22" />;
+    if (riskLevel === 'Medium')   return <Ionicons name="alert-circle-outline" size={18} color="#D4AC0D" />;
+    return <Ionicons name="checkmark-circle-outline" size={18} color="#27AE60" />;
   };
 
   const formatDate = (timestamp) => {
     if (!timestamp) return '';
-    const date = timestamp.toDate();
-    return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    return timestamp.toDate().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   };
 
   const blocked = incidents.filter(i => i.riskLevel === 'Critical' || i.riskLevel === 'High').length;
-  const safe = incidents.filter(i => i.riskLevel === 'Low').length;
+  const safe    = incidents.filter(i => i.riskLevel === 'Low').length;
 
   const handleDownload = async () => {
     try {
       const html = `
         <html>
           <body style="font-family: Arial; padding: 20px;">
-            <h1 style="color: #C9A84C;">🛡️ FraudShield Report</h1>
+            <h1 style="color: #C9A84C;">TrustGuard Report</h1>
             <p>Generated: ${new Date().toLocaleDateString()}</p>
             <hr/>
             <h3>Summary</h3>
@@ -68,16 +73,15 @@ export default function IncidentHistoryScreen({ navigation }) {
             <hr/>
             <h3>Transactions</h3>
             ${incidents.map(inc => `
-              <div style="margin-bottom: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 8px;">
-                <b style="color: ${getColor(inc.riskLevel)}">${getStatus(inc.riskLevel)}</b><br/>
+              <div style="margin-bottom:10px;padding:10px;border:1px solid #ddd;border-radius:8px;">
+                <b style="color:${getColor(inc.riskLevel)}">${getStatus(inc.riskLevel)}</b><br/>
                 Merchant: ${inc.merchant || 'Unknown'}<br/>
                 Amount: ${inc.amount} MAD<br/>
                 Date: ${formatDate(inc.createdAt)}
               </div>
             `).join('')}
           </body>
-        </html>
-      `;
+        </html>`;
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf' });
     } catch (e) {
@@ -92,13 +96,10 @@ export default function IncidentHistoryScreen({ navigation }) {
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete',
-          style: 'destructive',
+          text: 'Delete', style: 'destructive',
           onPress: async () => {
             try {
-              for (const inc of incidents) {
-                await deleteDoc(doc(db, 'transactions', inc.id));
-              }
+              for (const inc of incidents) await deleteDoc(doc(db, 'transactions', inc.id));
             } catch (e) {
               Alert.alert('Error', 'Could not clear history');
             }
@@ -113,27 +114,49 @@ export default function IncidentHistoryScreen({ navigation }) {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
 
+        {/* Header */}
         <View style={s.header}>
+          <TouchableOpacity onPress={() => navigation.navigate('Home')} style={s.backBtn}>
+            <Ionicons name="arrow-back" size={22} color={theme.goldText} />
+          </TouchableOpacity>
           <Text style={s.title}>Incident History</Text>
-          <Text style={{ color: theme.gold, fontSize: 18 }}>🔽</Text>
+          <View style={{ width: 40 }} />
         </View>
 
-        {/* Pills */}
+        {/* Pills — sans icônes */}
         <View style={s.pillsRow}>
-          <View style={s.pill}><Text style={s.pillText}>{incidents.length} Total</Text></View>
-          <View style={s.pill}><Text style={s.pillText}>{blocked} Blocked</Text></View>
-          <View style={s.pill}><Text style={s.pillText}>{safe} Safe</Text></View>
+          <View style={s.pill}>
+            <Text style={s.pillText}>{incidents.length}</Text>
+            <Text style={s.pillLabel}>Total</Text>
+          </View>
+          <View style={[s.pill, { borderColor: '#C0392B44' }]}>
+            <Text style={[s.pillText, { color: '#C0392B' }]}>{blocked}</Text>
+            <Text style={s.pillLabel}>Blocked</Text>
+          </View>
+          <View style={[s.pill, { borderColor: '#27AE6044' }]}>
+            <Text style={[s.pillText, { color: '#27AE60' }]}>{safe}</Text>
+            <Text style={s.pillLabel}>Safe</Text>
+          </View>
         </View>
+
+        {/* Divider */}
+        <View style={s.divider} />
 
         {/* List */}
         {loading ? (
           <ActivityIndicator color={theme.gold} style={{ marginTop: 40 }} />
         ) : incidents.length === 0 ? (
-          <Text style={s.emptyText}>No transactions yet </Text>
+          <View style={s.emptyBox}>
+            <Ionicons name="checkmark-done-circle-outline" size={48} color="#27AE60" />
+            <Text style={s.emptyTitle}>All Clear</Text>
+            <Text style={s.emptyText}>No transactions recorded yet</Text>
+          </View>
         ) : (
           incidents.map(inc => (
             <TouchableOpacity key={inc.id} style={s.incCard}>
-              <View style={[s.dot, { backgroundColor: getColor(inc.riskLevel) }]} />
+              <View style={[s.incIconBox, { backgroundColor: getColor(inc.riskLevel) + '18' }]}>
+                {getIcon(inc.riskLevel)}
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.incStatus, { color: getColor(inc.riskLevel) }]}>
                   {getStatus(inc.riskLevel)}
@@ -141,42 +164,33 @@ export default function IncidentHistoryScreen({ navigation }) {
                 <Text style={s.incMerchant}>{inc.merchant || 'Unknown'}</Text>
                 <Text style={s.incAmount}>{inc.amount} MAD</Text>
               </View>
-              <Text style={s.incDate}>{formatDate(inc.createdAt)}</Text>
-              <Text style={s.incArrow}>›</Text>
+              <View style={s.incRight}>
+                <Text style={s.incDate}>{formatDate(inc.createdAt)}</Text>
+                <Ionicons name="chevron-forward" size={16} color={theme.gold} style={{ marginTop: 6 }} />
+              </View>
             </TouchableOpacity>
           ))
         )}
 
-        <TouchableOpacity style={s.downloadBtn} onPress={handleDownload}>
-          <Text style={s.downloadText}> Download Report</Text>
-        </TouchableOpacity>
+        {/* Buttons */}
+        <View style={s.btnGroup}>
+          <TouchableOpacity style={s.downloadBtn} onPress={handleDownload}>
+            <View style={s.btnInner}>
+              <Feather name="download" size={18} color={theme.goldText} />
+              <Text style={s.downloadText}>Download Report</Text>
+            </View>
+          </TouchableOpacity>
 
-        <TouchableOpacity style={s.clearBtn} onPress={handleClearHistory}>
-          <Text style={s.clearText}> Clear History</Text>
-        </TouchableOpacity>
+          <TouchableOpacity style={s.clearBtn} onPress={handleClearHistory}>
+            <View style={s.btnInner}>
+              <Feather name="trash-2" size={17} color={theme.textSecondary} />
+              <Text style={s.clearText}>Clear History</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 40 }} />
       </ScrollView>
-
-      {/* Tab Bar */}
-      <View style={s.tabBar}>
-        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Home')}>
-          <Text style={s.tabIcon}>🏠</Text>
-          <Text style={s.tabLabel}>Home</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Analytics')}>
-          <Text style={s.tabIcon}>📊</Text>
-          <Text style={s.tabLabel}>Analytics</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.tab}>
-          <Text style={{ fontSize: 20 }}>📋</Text>
-          <Text style={s.tabLabelActive}>History</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.tab} onPress={() => navigation.navigate('Settings')}>
-          <Text style={s.tabIcon}>⚙️</Text>
-          <Text style={s.tabLabel}>Settings</Text>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 }
@@ -184,26 +198,81 @@ export default function IncidentHistoryScreen({ navigation }) {
 const makeStyles = (t) => StyleSheet.create({
   container: { flex: 1, backgroundColor: t.bg },
   scroll: { paddingTop: 56, paddingHorizontal: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
-  title: { fontSize: 24, fontWeight: '800', color: t.text },
+
+  // Header
+  header: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginBottom: 24,
+  },
+  backBtn: { width: 40, height: 40, justifyContent: 'center' },
+  title: { fontSize: 22, fontWeight: '800', color: t.text },
+
+  // Pills — sans icônes
   pillsRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
-  pill: { backgroundColor: t.bgCard, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: t.border },
-  pillText: { color: t.text, fontSize: 12, fontWeight: '600' },
-  emptyText: { color: t.textMuted, textAlign: 'center', marginTop: 40, fontSize: 14 },
-  incCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: t.bgCard, borderRadius: 16, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: t.goldBorder, gap: 14 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  incStatus: { fontSize: 15, fontWeight: '700' },
-  incMerchant: { color: t.textSecondary, fontSize: 12, marginTop: 2 },
-  incAmount: { color: t.goldText, fontSize: 14, fontWeight: '700', marginTop: 2 },
-  incDate: { color: t.textMuted, fontSize: 13 },
-  incArrow: { color: t.gold, fontSize: 20, marginLeft: 8 },
-  downloadBtn: { backgroundColor: t.goldGlow, borderRadius: 16, paddingVertical: 17, alignItems: 'center', marginTop: 10, borderWidth: 1, borderColor: t.goldBorder, marginBottom: 10 },
-  downloadText: { color: t.goldText, fontSize: 16, fontWeight: '700' },
-  clearBtn: { backgroundColor: t.bgCard, borderRadius: 16, paddingVertical: 17, alignItems: 'center', borderWidth: 1, borderColor: t.border },
-  clearText: { color: t.textSecondary, fontSize: 16, fontWeight: '600' },
-  tabBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: t.tabBar, borderTopWidth: 1, borderTopColor: t.tabBorder, paddingBottom: 20, paddingTop: 10, paddingHorizontal: 20 },
-  tab: { flex: 1, alignItems: 'center', gap: 3 },
-  tabIcon: { fontSize: 20, opacity: 0.5 },
-  tabLabel: { color: t.textMuted, fontSize: 10 },
-  tabLabelActive: { color: t.gold, fontSize: 10, fontWeight: '700' },
+  pill: {
+    flex: 1, flexDirection: 'column', alignItems: 'center', gap: 4,
+    backgroundColor: t.bgCard, paddingVertical: 12, paddingHorizontal: 8,
+    borderRadius: 16, borderWidth: 1, borderColor: t.goldBorder,
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 6 },
+      android: { elevation: 3 }
+    }),
+  },
+  pillText: { color: t.goldText, fontSize: 18, fontWeight: '800' },
+  pillLabel: { color: t.textMuted, fontSize: 10, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 0.5 },
+
+  // Divider
+  divider: { height: 1, backgroundColor: t.border, marginBottom: 16 },
+
+  // Empty
+  emptyBox: { alignItems: 'center', gap: 10, marginTop: 50, paddingBottom: 20 },
+  emptyTitle: { color: t.text, fontSize: 18, fontWeight: '700' },
+  emptyText: { color: t.textMuted, fontSize: 13 },
+
+  // Incident Card — bordure dorée uniforme
+  incCard: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: t.bgCard, borderRadius: 16,
+    padding: 16, marginBottom: 12,
+    borderWidth: 1, borderColor: t.border,
+    borderLeftWidth: 4, borderLeftColor: '#FFD700',
+    gap: 12,
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.15, shadowRadius: 8 },
+      android: { elevation: 4 }
+    }),
+  },
+  incIconBox: {
+    width: 40, height: 40, borderRadius: 12,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  incStatus: { fontSize: 14, fontWeight: '700', marginBottom: 2 },
+  incMerchant: { color: t.textSecondary, fontSize: 12 },
+  incAmount: { color: t.goldText, fontSize: 13, fontWeight: '700', marginTop: 3 },
+  incRight: { alignItems: 'flex-end' },
+  incDate: { color: t.textMuted, fontSize: 12 },
+
+  // Buttons
+  btnGroup: { gap: 10, marginTop: 20 },
+  downloadBtn: {
+    backgroundColor: t.goldGlow, borderRadius: 18,
+    paddingVertical: 16, paddingHorizontal: 20,
+    borderWidth: 1, borderColor: t.goldBorder,
+    ...Platform.select({
+      ios: { shadowColor: t.gold, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10 },
+      android: { elevation: 5 }
+    }),
+  },
+  clearBtn: {
+    backgroundColor: t.bgCard, borderRadius: 18,
+    paddingVertical: 16, paddingHorizontal: 20,
+    borderWidth: 1, borderColor: t.border,
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 6 },
+      android: { elevation: 2 }
+    }),
+  },
+  btnInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  downloadText: { color: t.goldText, fontSize: 15, fontWeight: '700' },
+  clearText: { color: t.textSecondary, fontSize: 15, fontWeight: '600' },
 });
