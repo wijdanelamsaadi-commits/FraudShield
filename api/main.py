@@ -16,7 +16,8 @@ import os
 import sys
 import time
 import uuid
-import base64
+from contextlib import contextmanager
+from image_uploads import InvalidImageUpload, temporary_images
 import logging
 import httpx
 from datetime import datetime
@@ -33,7 +34,7 @@ from pydantic import BaseModel, Field
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ML_MODEL_PATH = os.path.join(BASE_DIR, "ml", "fraudshield_ml_model.pkl")
 CV_TEST_DIR = os.path.join(BASE_DIR, "cv", "test")
-N8N_WEBHOOK_URL = os.getenv("N8N_WEBHOOK_URL", "https://unreasonable-scoffingly-ernesto.ngrok-free.dev/webhook/fraud-alert")
+N8N_WEBHOOK_URL = os.getenv("N8N_WEBHOOK_URL", "").strip()
 SCORE_THRESHOLD = 0.7
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
@@ -217,17 +218,19 @@ def verify_face(selfie_path: str, registered_path: str) -> dict:
         logger.error(f"Erreur CV: {e}")
         return {"verified": False, "similarity": 0.0, "error": str(e)}
 
-def save_base64_image(b64_string: str, filename: str) -> str:
-    temp_dir = os.path.join(BASE_DIR, "cv", "temp")
-    os.makedirs(temp_dir, exist_ok=True)
-    filepath = os.path.join(temp_dir, filename)
-    if "," in b64_string:
-        b64_string = b64_string.split(",")[1]
-    with open(filepath, "wb") as f:
-        f.write(base64.b64decode(b64_string))
-    return filepath
+@contextmanager
+def request_images(*payloads):
+    try:
+        with temporary_images(*payloads) as paths:
+            yield paths
+    except InvalidImageUpload as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
 
 async def trigger_n8n_alert(incident: dict) -> bool:
+    if not N8N_WEBHOOK_URL:
+        logger.info("Skipping n8n alert because no webhook is configured")
+        return False
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.post(N8N_WEBHOOK_URL, json=incident)
@@ -303,12 +306,9 @@ async def analyze_transaction(req: TransactionRequest):
 @app.post("/verify/face", response_model=CVVerificationResponse)
 async def verify_face_endpoint(req: CVVerificationRequest):
     tx_id = req.transaction_id
-    selfie_path = save_base64_image(req.selfie_base64, f"{tx_id}_selfie.jpg")
-    if req.registered_base64:
-        registered_path = save_base64_image(req.registered_base64, f"{tx_id}_registered.jpg")
-    else:
-        registered_path = os.path.join(CV_TEST_DIR, "registered.jpg")
-    cv_result = verify_face(selfie_path, registered_path)
+    with request_images(req.selfie_base64, req.registered_base64 or None) as (selfie, registered):
+        registered_path = registered or os.path.join(CV_TEST_DIR, "registered.jpg")
+        cv_result = verify_face(selfie, registered_path)
     n8n_triggered = False
     if cv_result["verified"]:
         decision = "autorisee"
@@ -318,10 +318,6 @@ async def verify_face_endpoint(req: CVVerificationRequest):
         message = f"Identité non confirmée (similarité: {cv_result['similarity']:.4f}) — FRAUDE DÉTECTÉE"
         incident = record_incident(transaction_id=tx_id, ml_score=-1, cv_verified=False, cv_similarity=cv_result["similarity"], decision="fraude_bloquee", actions=["sms_titulaire", "email_analyste", "blocage_transaction", "incident_bd"])
         n8n_triggered = await trigger_n8n_alert(incident)
-    try:
-        os.remove(selfie_path)
-        if req.registered_base64: os.remove(registered_path)
-    except: pass
     return CVVerificationResponse(transaction_id=tx_id, verified=cv_result["verified"], similarity=cv_result["similarity"], decision=decision, message=message, n8n_triggered=n8n_triggered, timestamp=datetime.now().isoformat())
 
 @app.post("/pipeline/full")
@@ -340,17 +336,10 @@ async def full_pipeline(req: FullPipelineRequest):
         result["decision_finale"] = {"decision": "cv_required", "raison": f"Score ML {ml_score:.4f} ≥ seuil {SCORE_THRESHOLD}", "message": "Selfie requis pour vérification d'identité"}
         result["latency_ms"] = round((time.time() - start) * 1000, 2)
         return result
-    selfie_path = save_base64_image(req.selfie_base64, f"{tx_id}_selfie.jpg")
-    if req.registered_base64:
-        registered_path = save_base64_image(req.registered_base64, f"{tx_id}_registered.jpg")
-    else:
-        registered_path = os.path.join(CV_TEST_DIR, "registered.jpg")
-    cv_result = verify_face(selfie_path, registered_path)
+    with request_images(req.selfie_base64, req.registered_base64 or None) as (selfie, registered):
+        registered_path = registered or os.path.join(CV_TEST_DIR, "registered.jpg")
+        cv_result = verify_face(selfie, registered_path)
     result["etape_2_cv"] = {"verified": cv_result["verified"], "similarity": cv_result["similarity"]}
-    try:
-        os.remove(selfie_path)
-        if req.registered_base64: os.remove(registered_path)
-    except: pass
     if cv_result["verified"]:
         result["decision_finale"] = {"decision": "autorisee", "raison": "Identité confirmée par CV malgré score ML élevé", "message": f"Transaction autorisée — Identité vérifiée (similarité: {cv_result['similarity']:.4f})"}
         result["latency_ms"] = round((time.time() - start) * 1000, 2)
@@ -373,11 +362,11 @@ async def full_pipeline(req: FullPipelineRequest):
 async def analyze_cheque(req: ChequeAnalysisRequest):
     """Pipeline complet: ELA (falsification) → OCR (extraction) → Cohérence"""
     tx_id = f"CHQ-{uuid.uuid4().hex[:8].upper()}"
-    cheque_path = save_base64_image(req.cheque_base64, f"{tx_id}_cheque.jpg")
     client_info = None
     if req.client_nom or req.montant_attendu:
         client_info = {"nom": req.client_nom, "montant_attendu": req.montant_attendu}
-    result = analyze_cheque_complete(cheque_path, client_info)
+    with request_images(req.cheque_base64) as (cheque_path,):
+        result = analyze_cheque_complete(cheque_path, client_info)
     result["cheque_id"] = tx_id
     result["timestamp"] = datetime.now().isoformat()
     if result["decision_finale"]["decision"] == "fraude_cheque":
@@ -415,28 +404,22 @@ async def analyze_cheque(req: ChequeAnalysisRequest):
         n8n_success = await trigger_n8n_alert(cheque_alert)
         result["incident"] = incident
         result["n8n_triggered"] = n8n_success
-    try: os.remove(cheque_path)
-    except: pass
     return result
 
 @app.post("/analyze/forgery")
 async def analyze_forgery_endpoint(req: ChequeAnalysisRequest):
     """Détection de falsification uniquement (ELA)"""
-    cheque_path = save_base64_image(req.cheque_base64, f"forgery_{uuid.uuid4().hex[:6]}.jpg")
-    result = analyze_forgery(cheque_path)
+    with request_images(req.cheque_base64) as (cheque_path,):
+        result = analyze_forgery(cheque_path)
     result["timestamp"] = datetime.now().isoformat()
-    try: os.remove(cheque_path)
-    except: pass
     return result
 
 @app.post("/analyze/ocr")
 async def analyze_ocr_endpoint(req: ChequeAnalysisRequest):
     """Extraction OCR seule (EasyOCR CRNN Deep Learning)"""
-    cheque_path = save_base64_image(req.cheque_base64, f"ocr_{uuid.uuid4().hex[:6]}.jpg")
-    result = extract_text_from_image(cheque_path)
+    with request_images(req.cheque_base64) as (cheque_path,):
+        result = extract_text_from_image(cheque_path)
     result["timestamp"] = datetime.now().isoformat()
-    try: os.remove(cheque_path)
-    except: pass
     return result
 
 

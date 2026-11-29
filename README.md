@@ -178,3 +178,14 @@ Academic Year: 2025–2026
 * Source Code Repository
 
 For more information, please refer to the project documentation included in this repository.
+
+
+## Local uploads and webhook configuration
+
+The image routes accept base64 strings or base64 data URLs, up to 8 MiB per image.
+Invalid payloads return HTTP 400. Uploaded files are isolated per request and
+removed when analysis completes, including when analysis raises an error.
+
+Set `N8N_WEBHOOK_URL` to an endpoint you control to enable outbound alerts.
+The application keeps recording incidents when no webhook is configured.
+Use synthetic images and transactions when running the demo.
