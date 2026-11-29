@@ -526,7 +526,7 @@ async def get_incident(incident_id: str):
 
 @app.post("/webhook/test")
 async def webhook_test(data: dict):
-    logger.info(f"Webhook reçu: {data}")
+    logger.info("Test webhook received (%d fields)", len(data))
     return {"status": "received", "data": data}
 
 

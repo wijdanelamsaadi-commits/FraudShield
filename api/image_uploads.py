@@ -1,10 +1,14 @@
 import base64
 import binascii
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from PIL import Image
+
 MAX_IMAGE_SIZE = 8 * 1024 * 1024
+MAX_IMAGE_PIXELS = 20_000_000
 MAX_ENCODED_SIZE = 4 * ((MAX_IMAGE_SIZE + 2) // 3)
 
 
@@ -27,6 +31,15 @@ def decode_image(payload):
         raise InvalidImageUpload("Image must not be empty.")
     if len(data) > MAX_IMAGE_SIZE:
         raise InvalidImageUpload("Image exceeds the 8 MiB limit.")
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise InvalidImageUpload("Image exceeds the 20 megapixel limit.")
+            image.verify()
+    except Image.DecompressionBombError as exc:
+        raise InvalidImageUpload("Image exceeds the 20 megapixel limit.") from exc
+    except (OSError, SyntaxError) as exc:
+        raise InvalidImageUpload("Image is unreadable or incomplete.") from exc
     return data
 
 

@@ -182,7 +182,8 @@ For more information, please refer to the project documentation included in this
 
 ## Local uploads and webhook configuration
 
-The image routes accept base64 strings or base64 data URLs, up to 8 MiB per image.
+The image routes accept decodable images as base64 strings or base64 data URLs,
+up to 8 MiB and 20 megapixels per image.
 Invalid payloads return HTTP 400. Uploaded files are isolated per request and
 removed when analysis completes, including when analysis raises an error.
 
