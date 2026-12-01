@@ -44,3 +44,14 @@ class TemporaryImagesTests(unittest.TestCase):
                 with temporary_images(self.payload):
                     self.fail("unexpected upload")
 
+    def test_rejects_jpeg_with_truncated_pixel_data(self):
+        with BytesIO() as content, Image.new("RGB", (128, 128)) as image:
+            image.save(content, format="JPEG")
+            complete = content.getvalue()
+        with temporary_images(base64.b64encode(complete).decode()) as (upload,):
+            self.assertEqual(Path(upload).read_bytes(), complete)
+        incomplete = complete[:-40]
+        payload = base64.b64encode(incomplete).decode()
+        with self.assertRaisesRegex(InvalidImageUpload, "unreadable or incomplete"):
+            with temporary_images(payload):
+                self.fail("incomplete JPEG passed validation")

@@ -36,6 +36,9 @@ def decode_image(payload):
             if image.width * image.height > MAX_IMAGE_PIXELS:
                 raise InvalidImageUpload("Image exceeds the 20 megapixel limit.")
             image.verify()
+        # Some formats, including JPEG, can pass verify() without decoding pixels.
+        with Image.open(BytesIO(data)) as image:
+            image.load()
     except Image.DecompressionBombError as exc:
         raise InvalidImageUpload("Image exceeds the 20 megapixel limit.") from exc
     except (OSError, SyntaxError) as exc:
