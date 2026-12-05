@@ -19,7 +19,7 @@ import uuid
 from contextlib import contextmanager
 from image_uploads import InvalidImageUpload, temporary_images
 import logging
-import httpx
+from webhook_alerts import trigger_n8n_alert
 from datetime import datetime
 from typing import Optional
 
@@ -227,19 +227,6 @@ def request_images(*payloads):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-async def trigger_n8n_alert(incident: dict) -> bool:
-    if not N8N_WEBHOOK_URL:
-        logger.info("Skipping n8n alert because no webhook is configured")
-        return False
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.post(N8N_WEBHOOK_URL, json=incident)
-            logger.info(f"n8n webhook response: {response.status_code}")
-            return response.status_code == 200
-    except Exception as e:
-        logger.warning(f"n8n webhook failed: {e}")
-        return False
-
 def record_incident(transaction_id, ml_score, cv_verified, cv_similarity, decision, actions):
     incident = {
         "incident_id": f"INC-{uuid.uuid4().hex[:8].upper()}",
@@ -317,7 +304,7 @@ async def verify_face_endpoint(req: CVVerificationRequest):
         decision = "fraude_bloquee"
         message = f"Identité non confirmée (similarité: {cv_result['similarity']:.4f}) — FRAUDE DÉTECTÉE"
         incident = record_incident(transaction_id=tx_id, ml_score=-1, cv_verified=False, cv_similarity=cv_result["similarity"], decision="fraude_bloquee", actions=["sms_titulaire", "email_analyste", "blocage_transaction", "incident_bd"])
-        n8n_triggered = await trigger_n8n_alert(incident)
+        n8n_triggered = await trigger_n8n_alert(N8N_WEBHOOK_URL, incident)
     return CVVerificationResponse(transaction_id=tx_id, verified=cv_result["verified"], similarity=cv_result["similarity"], decision=decision, message=message, n8n_triggered=n8n_triggered, timestamp=datetime.now().isoformat())
 
 @app.post("/pipeline/full")
@@ -346,7 +333,7 @@ async def full_pipeline(req: FullPipelineRequest):
         return result
     actions = ["sms_titulaire", "email_analyste", "blocage_transaction", "alerte_critique", "incident_bd"]
     incident = record_incident(transaction_id=tx_id, ml_score=ml_score, cv_verified=False, cv_similarity=cv_result["similarity"], decision="fraude_bloquee", actions=actions)
-    n8n_success = await trigger_n8n_alert(incident)
+    n8n_success = await trigger_n8n_alert(N8N_WEBHOOK_URL, incident)
     result["etape_3_n8n"] = {"triggered": True, "webhook_success": n8n_success, "actions": actions}
     result["decision_finale"] = {"decision": "fraude_bloquee", "raison": "Score ML élevé + Identité non confirmée", "message": "🚨 FRAUDE DÉTECTÉE — Transaction bloquée, alertes envoyées"}
     result["incident"] = incident
@@ -401,7 +388,7 @@ async def analyze_cheque(req: ChequeAnalysisRequest):
             "anomalies": anomalies_txt,
         }
         
-        n8n_success = await trigger_n8n_alert(cheque_alert)
+        n8n_success = await trigger_n8n_alert(N8N_WEBHOOK_URL, cheque_alert)
         result["incident"] = incident
         result["n8n_triggered"] = n8n_success
     return result
