@@ -180,6 +180,36 @@ Academic Year: 2025–2026
 For more information, please refer to the project documentation included in this repository.
 
 
+## Run the API locally
+
+From the repository root, use Python 3.11 in an activated virtual environment.
+
+```sh
+python -m pip install fastapi "pydantic>=2" uvicorn python-multipart httpx Pillow numpy pandas joblib xgboost scikit-learn torch
+python -m uvicorn --app-dir api main:app --host 127.0.0.1 --port 8000
+```
+
+Open [API documentation](http://127.0.0.1:8000/docs) to see the request fields.
+In a second terminal, check the API:
+
+```sh
+curl http://127.0.0.1:8000/health
+```
+
+The `status` field indicates that the API responded. Check `model_loaded`
+separately to see whether the transaction model loaded successfully. The
+application looks for the transaction model at `ml/fraudshield_ml_model.pkl`
+and the autoencoder at `dl/autoencoder_model.pth`. The cheque OCR and face
+verification routes also require EasyOCR and DeepFace, respectively.
+
+From the repository root, run the upload and webhook tests:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+These tests use synthetic images and simulated HTTP responses.
+
 ## Local uploads and webhook configuration
 
 The image routes accept decodable images as base64 strings or base64 data URLs,
