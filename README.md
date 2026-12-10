@@ -202,7 +202,7 @@ application looks for the transaction model at `ml/fraudshield_ml_model.pkl`
 and the autoencoder at `dl/autoencoder_model.pth`. The cheque OCR and face
 verification routes also require EasyOCR and DeepFace, respectively.
 
-From the repository root, run the upload and webhook tests:
+From the repository root, run the upload, pipeline, and webhook tests:
 
 ```sh
 python -m unittest discover -s tests -v
@@ -219,4 +219,7 @@ removed when analysis completes, including when analysis raises an error.
 
 Set `N8N_WEBHOOK_URL` to an endpoint you control to enable outbound alerts.
 The application keeps recording incidents when no webhook is configured.
+For a blocked transaction, `/pipeline/full` sets `etape_3_n8n.triggered`
+when a webhook is configured and `webhook_success` when it replies with HTTP 2xx.
+Check the n8n workflow execution to confirm any downstream SMS or email delivery.
 Use synthetic images and transactions when running the demo.

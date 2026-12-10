@@ -333,9 +333,20 @@ async def full_pipeline(req: FullPipelineRequest):
         return result
     actions = ["sms_titulaire", "email_analyste", "blocage_transaction", "alerte_critique", "incident_bd"]
     incident = record_incident(transaction_id=tx_id, ml_score=ml_score, cv_verified=False, cv_similarity=cv_result["similarity"], decision="fraude_bloquee", actions=actions)
+    webhook_configured = bool(N8N_WEBHOOK_URL)
     n8n_success = await trigger_n8n_alert(N8N_WEBHOOK_URL, incident)
-    result["etape_3_n8n"] = {"triggered": True, "webhook_success": n8n_success, "actions": actions}
-    result["decision_finale"] = {"decision": "fraude_bloquee", "raison": "Score ML élevé + Identité non confirmée", "message": "🚨 FRAUDE DÉTECTÉE — Transaction bloquée, alertes envoyées"}
+    result["etape_3_n8n"] = {"triggered": webhook_configured, "webhook_success": n8n_success, "actions": actions}
+    if n8n_success:
+        alert_status = "Requête acceptée par le webhook n8n"
+    elif webhook_configured:
+        alert_status = "Échec de la notification n8n"
+    else:
+        alert_status = "Webhook n8n non configuré"
+    result["decision_finale"] = {
+        "decision": "fraude_bloquee",
+        "raison": "Score ML élevé + Identité non confirmée",
+        "message": f"🚨 FRAUDE DÉTECTÉE — Transaction bloquée. {alert_status}",
+    }
     result["incident"] = incident
     result["latency_ms"] = round((time.time() - start) * 1000, 2)
     return result
