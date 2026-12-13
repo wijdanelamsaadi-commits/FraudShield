@@ -2,8 +2,9 @@ import base64
 import io
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi.testclient import TestClient
 import httpx
@@ -14,15 +15,15 @@ with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "api")
     from api import main
 
 
+def synthetic_selfie():
+    image = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(image, format="PNG")
+    return base64.b64encode(image.getvalue()).decode("ascii")
+
+
 class FullPipelineAlertTests(unittest.TestCase):
     def test_reports_webhook_acceptance_separately_from_the_fraud_decision(self):
-        image = io.BytesIO()
-        Image.new("RGB", (8, 8)).save(image, format="PNG")
-        payload = {
-            "montant": 100,
-            "heure": 12,
-            "selfie_base64": base64.b64encode(image.getvalue()).decode("ascii"),
-        }
+        payload = {"montant": 100, "heure": 12, "selfie_base64": synthetic_selfie()}
         webhook_url = "https://example.invalid/alerts"
         cases = (
             ("", None, False, "Webhook n8n non configuré"),
@@ -56,3 +57,31 @@ class FullPipelineAlertTests(unittest.TestCase):
                         client_factory.assert_not_called()
                     else:
                         post.assert_awaited_once_with(url, json=result["incident"])
+
+    def test_face_verification_failure_returns_503_without_a_fraud_incident(self):
+        selfie = synthetic_selfie()
+        verification = {"selfie_base64": selfie, "registered_base64": selfie, "transaction_id": "test"}
+        pipeline = {**verification, "montant": 100, "heure": 12}
+        detector = SimpleNamespace(DeepFace=SimpleNamespace(verify=Mock(side_effect=RuntimeError("internal diagnostic"))))
+        cases = (("/verify/face", verification), ("/pipeline/full", pipeline))
+
+        with (
+            TestClient(main.app) as client,
+            patch.object(main, "predict_fraud_score", return_value=0.95),
+            patch.object(main, "incidents_db", []),
+            patch.object(main, "trigger_n8n_alert", new_callable=AsyncMock) as alert,
+        ):
+            for module in (None, detector):
+                for route, payload in cases:
+                    with (
+                        self.subTest(route=route, module_available=module is not None),
+                        patch.dict(sys.modules, {"deepface": module}),
+                        self.assertLogs("fraudshield", level="WARNING") as logs,
+                    ):
+                        response = client.post(route, json=payload)
+                        self.assertEqual(response.status_code, 503)
+                        self.assertEqual(response.json(), {"detail": "Vérification faciale indisponible"})
+                    self.assertNotIn("internal diagnostic", "\n".join(logs.output))
+
+            self.assertEqual(main.incidents_db, [])
+            alert.assert_not_called()

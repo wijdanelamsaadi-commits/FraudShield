@@ -214,9 +214,9 @@ def verify_face(selfie_path: str, registered_path: str) -> dict:
         )
         similarity = 1 - result["distance"]
         return {"verified": result["verified"], "similarity": round(similarity, 4), "distance": result["distance"], "threshold": result["threshold"]}
-    except Exception as e:
-        logger.error(f"Erreur CV: {e}")
-        return {"verified": False, "similarity": 0.0, "error": str(e)}
+    except Exception as error:
+        logger.warning("Vérification faciale indisponible (%s)", type(error).__name__)
+        raise HTTPException(status_code=503, detail="Vérification faciale indisponible") from error
 
 @contextmanager
 def request_images(*payloads):

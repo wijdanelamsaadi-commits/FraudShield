@@ -222,4 +222,7 @@ The application keeps recording incidents when no webhook is configured.
 For a blocked transaction, `/pipeline/full` sets `etape_3_n8n.triggered`
 when a webhook is configured and `webhook_success` when it replies with HTTP 2xx.
 Check the n8n workflow execution to confirm any downstream SMS or email delivery.
+If face verification cannot run, `/verify/face` and `/pipeline/full` return
+HTTP 503 when they reach that step. No fraud incident or webhook alert is
+created for the verification failure. A completed comparison can still report a mismatch.
 Use synthetic images and transactions when running the demo.
