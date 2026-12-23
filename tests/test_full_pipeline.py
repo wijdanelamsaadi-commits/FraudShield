@@ -21,6 +21,34 @@ def synthetic_selfie():
     return base64.b64encode(image.getvalue()).decode("ascii")
 
 
+class TransactionValidationTests(unittest.TestCase):
+    def test_transaction_endpoints_reject_out_of_range_features(self):
+        routes = ("/analyze/transaction", "/analyze/autoencoder", "/pipeline/full")
+        invalid_fields = (
+            ("heure", -1), ("heure", 24),
+            ("appareil_inconnu", -1), ("appareil_inconnu", 2),
+            ("ip_etrangere", -1), ("ip_etrangere", 2),
+        )
+        with TestClient(main.app) as client, patch.object(main, "predict_fraud_score") as predict:
+            for route in routes:
+                for field, value in invalid_fields:
+                    with self.subTest(route=route, field=field, value=value):
+                        payload = {"montant": 100, "heure": 12}
+                        payload[field] = value
+                        response = client.post(route, json=payload)
+                        self.assertEqual(response.status_code, 422)
+                        self.assertEqual(response.json()["detail"][0]["loc"], ["body", field])
+            predict.assert_not_called()
+
+    def test_full_pipeline_accepts_boundary_hours_and_flags(self):
+        with TestClient(main.app) as client, patch.object(main, "predict_fraud_score", return_value=0.1):
+            for features in ({"heure": 0}, {"heure": 23, "appareil_inconnu": 1, "ip_etrangere": 1}):
+                with self.subTest(features=features):
+                    response = client.post("/pipeline/full", json={"montant": 100, **features})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["decision_finale"]["decision"], "autorisee")
+
+
 class FullPipelineAlertTests(unittest.TestCase):
     def test_reports_webhook_acceptance_separately_from_the_fraud_decision(self):
         payload = {"montant": 100, "heure": 12, "selfie_base64": synthetic_selfie()}

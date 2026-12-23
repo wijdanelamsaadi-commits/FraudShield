@@ -98,12 +98,14 @@ incidents_db: list[dict] = []
 
 # ── Pydantic Models ──────────────────────────────────────────────────────────
 
-class TransactionRequest(BaseModel):
-    transaction_id: Optional[str] = Field(default=None)
+class TransactionFeatures(BaseModel):
     montant: float = Field(..., examples=[80000])
     heure: int = Field(..., ge=0, le=23, examples=[3])
     appareil_inconnu: int = Field(default=0, ge=0, le=1)
     ip_etrangere: int = Field(default=0, ge=0, le=1)
+
+class TransactionRequest(TransactionFeatures):
+    transaction_id: Optional[str] = Field(default=None)
     card1: float = Field(default=0)
     card2: float = Field(default=0)
 
@@ -130,12 +132,8 @@ class CVVerificationResponse(BaseModel):
     n8n_triggered: bool
     timestamp: str
 
-class FullPipelineRequest(BaseModel):
+class FullPipelineRequest(TransactionFeatures):
     transaction_id: Optional[str] = None
-    montant: float
-    heure: int
-    appareil_inconnu: int = 0
-    ip_etrangere: int = 0
     selfie_base64: Optional[str] = None
     registered_base64: Optional[str] = None
 
@@ -144,11 +142,8 @@ class ChequeAnalysisRequest(BaseModel):
     client_nom: Optional[str] = Field(None, description="Nom du client")
     montant_attendu: Optional[float] = Field(None, description="Montant attendu")
 
-class AutoencoderRequest(BaseModel):
-    montant: float = Field(..., examples=[80000])
-    heure: int = Field(..., ge=0, le=23, examples=[3])
-    appareil_inconnu: int = Field(default=0, ge=0, le=1)
-    ip_etrangere: int = Field(default=0, ge=0, le=1)
+class AutoencoderRequest(TransactionFeatures):
+    pass
 
 class IncidentRecord(BaseModel):
     incident_id: str

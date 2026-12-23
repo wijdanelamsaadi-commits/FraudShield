@@ -210,6 +210,12 @@ python -m unittest discover -s tests -v
 
 These tests use synthetic images and simulated HTTP responses.
 
+## Transaction input
+
+The transaction, autoencoder, and full pipeline endpoints accept hours from 0
+to 23. The `appareil_inconnu` and `ip_etrangere` flags accept 0 or 1 and default
+to 0. Inputs outside these ranges return HTTP 422 before model inference.
+
 ## Local uploads and webhook configuration
 
 The image routes accept decodable images as base64 strings or base64 data URLs,
